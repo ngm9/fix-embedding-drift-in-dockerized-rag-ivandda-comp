@@ -1,6 +1,7 @@
 FROM python:3.11-slim
 
 WORKDIR /app
+ENV PIP_NO_CACHE_DIR=1
 
 # Install OS tools (curl) and clean up apt cache
 RUN apt-get update \
@@ -8,7 +9,9 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --extra-index-url https://download.pytorch.org/whl/cpu \
+    "torch==2.6.0+cpu" \
+    && pip install -r requirements.txt
 
 COPY src/ ./src/
 
