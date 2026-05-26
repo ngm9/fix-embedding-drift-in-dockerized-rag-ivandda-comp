@@ -12,6 +12,18 @@ services:
       - ANONYMIZED_TELEMETRY=FALSE
       - CHROMA_INIT_MAX_RETRIES=60
       - CHROMA_INIT_SLEEP_SECONDS=3
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/heartbeat')",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
     restart: unless-stopped
 
   chroma-init:
@@ -20,7 +32,8 @@ services:
       dockerfile: Dockerfile.init
     container_name: chroma-init
     depends_on:
-      - chromadb
+      chromadb:
+        condition: service_healthy
     environment:
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
@@ -35,8 +48,10 @@ services:
       dockerfile: Dockerfile
     container_name: rag-app
     depends_on:
-      - chromadb
-      - chroma-init
+      chromadb:
+        condition: service_healthy
+      chroma-init:
+        condition: service_completed_successfully
     ports:
       - "8000:8000"
     environment:
