@@ -6,17 +6,16 @@ from pathlib import Path
 import chromadb
 import requests
 
-
-CHROMA_HOST = os.getenv("CHROMA_HOST", "chromadb")
-CHROMA_PORT = int(os.getenv("CHROMA_PORT", "8000"))
-COLLECTION_NAME = os.getenv("CHROMA_COLLECTION", "utkrusht_docs")
+from src.config import get_settings
+from src.embeddings import build_embedding_function
 
 MAX_RETRIES = 5
 SLEEP_SECONDS = 5
 
 
 def wait_for_chromadb() -> None:
-    base_url = f"http://{CHROMA_HOST}:{CHROMA_PORT}"
+    settings = get_settings()
+    base_url = f"http://{settings.chroma_host}:{settings.chroma_port}"
     for attempt in range(1, MAX_RETRIES + 1):
         try:
             resp = requests.get(f"{base_url}/api/v1/heartbeat", timeout=3)
@@ -40,9 +39,21 @@ def wait_for_chromadb() -> None:
     )
 
 
+def get_collection(client: chromadb.HttpClient):
+    settings = get_settings()
+    return client.get_or_create_collection(
+        name=settings.collection_name,
+        embedding_function=build_embedding_function(),
+    )
+
+
 def load_sample_data() -> None:
-    client = chromadb.HttpClient(host=CHROMA_HOST, port=CHROMA_PORT)
-    collection = client.get_or_create_collection(name=COLLECTION_NAME)
+    settings = get_settings()
+    client = chromadb.HttpClient(
+        host=settings.chroma_host,
+        port=settings.chroma_port,
+    )
+    collection = get_collection(client)
 
     # Idempotency: if the collection already has data, do not duplicate.
     try:
@@ -51,7 +62,10 @@ def load_sample_data() -> None:
         existing_count = len(collection.get(limit=1).get("ids", []))
 
     if existing_count > 0:
-        print(f"[chroma-init] Collection '{COLLECTION_NAME}' already has data (count ~ {existing_count}). Skipping load.")
+        print(
+            f"[chroma-init] Collection '{settings.collection_name}' already has data "
+            f"(count ~ {existing_count}). Skipping load."
+        )
         return
 
     data_path = Path("/app/init-scripts/sample_data.json")
@@ -62,7 +76,10 @@ def load_sample_data() -> None:
     documents = [item["text"] for item in raw]
     metadatas = [item.get("metadata", {}) for item in raw]
 
-    print(f"[chroma-init] Adding {len(ids)} documents to collection '{COLLECTION_NAME}'.")
+    print(
+        f"[chroma-init] Adding {len(ids)} documents to collection "
+        f"'{settings.collection_name}'."
+    )
     collection.add(ids=ids, documents=documents, metadatas=metadatas)
 
     # Simple verification query
