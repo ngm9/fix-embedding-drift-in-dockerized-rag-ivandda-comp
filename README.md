@@ -38,3 +38,38 @@ Utkrusht operates a containerized RAG system where a FastAPI application retriev
 - A re-embedding script is often the simplest way to migrate existing documents: fetch them, update their embeddings, and write them back.
 - Leverage Docker networking to run and test the new embedding pipeline without modifying how services discover each other.
 - Try a few reference queries before and after your changes to observe the improvements in retrieval quality.
+
+## Delivered Changes
+- Added an explicit shared embedding configuration using `sentence-transformers/all-mpnet-base-v2`.
+- Updated both the FastAPI app and the initialization path to use the same embedding function.
+- Added a simple migration script to re-embed the existing collection into a new target collection.
+- Updated Docker configuration so the app can be pointed at the migrated collection by environment variable.
+
+## Time-Constrained Tradeoffs
+- The migration workflow was optimized for speed of delivery, not maximum operational safety.
+- The current migration script is intentionally simple and does not implement resumability, checkpointing, or automatic rollback.
+- Validation was kept lightweight: unit tests for config/wiring, migration execution, and endpoint smoke checks.
+
+## What Should Be Improved Next
+- Add a real backup/export step before migration, including collection manifests, row counts, and integrity hashes.
+- Add migration parity tests that compare source and target ids, documents, metadata, and counts automatically.
+- Add rollback support by preserving the previous collection and making collection cutover explicit and reversible.
+- Add structured logging around migration progress, collection counts, startup state, and query failures.
+- Add clearer operational commands for rebuild, migrate, cutover, and rollback.
+- Remove duplicated or unnecessary files copied during manual deployment and formalize the deployment path.
+
+## Security And Reliability Gaps
+- No dedicated security test suite was added.
+- No dependency or container vulnerability scanning was added.
+- No authentication, rate limiting, or network access restrictions were added to the exposed API endpoints.
+- No secret-management layer was added beyond environment variables.
+- No resource limits or timeout tuning were added for heavier embedding workloads.
+- No load, stress, or restart-persistence tests were added for the deployed environment.
+
+## Production Hardening Recommendations
+- Add `pytest` integration tests that exercise backup, migration parity, and API behavior against Docker services.
+- Add container health and readiness checks for every service involved in startup ordering.
+- Add a CI pipeline for tests, linting, image builds, and dependency scanning.
+- Pin and review transitive dependencies more strictly, especially ML and vector database packages.
+- Add observability basics: request logging, error logging, metrics, and migration audit logs.
+- Document an explicit release procedure for embedding changes so query-time and stored embeddings never drift again.
